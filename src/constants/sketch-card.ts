@@ -2,6 +2,7 @@
 export const SketchCardTokens = {
   paper: '#FFFDF9',
   ink: '#222020',
+  shadow: '#000000',
   highlight: '#FFF59D',
   muted: '#66615C',
   strokeWidth: 2,
@@ -18,4 +19,14 @@ export const SketchCardTokens = {
   },
 } as const;
 
-export type SketchCardVariant = keyof typeof SketchCardTokens.variants;
+export type SketchCardVariant = keyof typeof SketchCardTokens.variants | 'task-item' | 'setup-expanded' | 'setup-collapsed';
+
+/** Circular controls have their own shadow; card offsets remain +3/+4. */
+export const SketchIconButtonTokens = {
+  strokeWidth: 2,
+  shadowOffset: { x: 1, y: 2 },
+  pressTranslateY: 1,
+  disabledOpacity: 0.4,
+  regular: { diameter: 44, touchSize: 48, iconSize: 24 },
+  large: { diameter: 58, touchSize: 62, iconSize: 28 },
+} as const;
