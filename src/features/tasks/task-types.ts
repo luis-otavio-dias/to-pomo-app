@@ -1,4 +1,4 @@
-export type FocusMinutes = 25 | 30 | 45;
+export type FocusMinutes = number;
 export type TaskPriority = 'low' | 'medium' | 'high';
 export type FocusStatus = 'idle' | 'running' | 'paused' | 'completed';
 
