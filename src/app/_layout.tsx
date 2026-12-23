@@ -1,3 +1,4 @@
+import '@/global.css';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useColorScheme } from 'react-native';
@@ -37,7 +38,7 @@ export default function RootLayout() {
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <AnimatedSplashOverlay fontsLoaded={fontsLoaded || Boolean(fontError)} />
       <TasksProvider>
-        <Stack screenOptions={{ headerShown: false }}>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { flex: 1, width: '100%', maxWidth: '100%', overflow: 'hidden' } }}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="new-task" options={{ presentation: 'modal' }} />
         </Stack>

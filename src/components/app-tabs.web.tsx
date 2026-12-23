@@ -38,9 +38,9 @@ export default function AppTabs() {
   }, []);
 
   return (
-    <View style={{ flex: 1 }}>
-      <Tabs>
-        <TabSlot style={{ height: '100%' }} />
+    <View style={{ flex: 1, width: '100%', maxWidth: '100%', minWidth: 0, overflow: 'hidden' }}>
+      <Tabs style={{ flex: 1, width: '100%', maxWidth: '100%', minWidth: 0, overflow: 'hidden' }}>
+        <TabSlot style={{ flex: 1, width: '100%', maxWidth: '100%', height: '100%' }} />
         
         {/* Always render TabList to register routes, hide visually on mobile */}
         <TabList asChild>
