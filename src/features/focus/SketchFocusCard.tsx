@@ -16,10 +16,10 @@ export type SketchFocusCardProps = {
   planNote?: string;
   title: string;
   timer: string;
-  sessionLabel?: string;
   currentSession?: number;
   totalSessions?: number;
   showProgress?: boolean;
+  showHeaderStatus?: boolean;
   running?: boolean;
   alertEnabled?: boolean;
   onToggleTimer?: () => void;
@@ -38,10 +38,13 @@ function DashedRule() {
     <View style={styles.rule} onLayout={({ nativeEvent: { layout } }) => setWidth(layout.width)}>
       <View style={styles.ruleClip}>
         {/* Repeat the original asset without scaling the dash or its stroke. */}
-        {Array.from({ length: Math.ceil(width / 306) }, (_, index) => (
-          <Image key={index} source={require('@/assets/sketch-card/divider.svg')}
-            style={[styles.ruleAsset, { left: index * 306 }]} accessible={false} />
-        ))}
+        {Array.from({ length: Math.max(1, Math.ceil(width / 306)) }, (_, index) => {
+          const remainingWidth = Math.min(306, Math.max(0, width - index * 306));
+          return remainingWidth > 0 ? (
+            <Image key={index} source={require('@/assets/sketch-card/divider.svg')}
+              style={[styles.ruleAsset, { left: index * 306, width: remainingWidth }]} accessible={false} />
+          ) : null;
+        })}
       </View>
     </View>
   );
@@ -49,8 +52,8 @@ function DashedRule() {
 
 /** Figma 2:93: 350 × 321 paper, with content-driven height and a rigid-corner profile. */
 export function SketchFocusCard({
-  title, timer, sessionLabel = 'SESSÃO DE FOCO', currentSession = 1, totalSessions = 4,
-  showProgress = true, running = false, alertEnabled = true, onToggleTimer, onReset,
+  title, timer, currentSession = 1, totalSessions = 4,
+  showProgress = true, showHeaderStatus = true, running = false, alertEnabled = true, onToggleTimer, onReset,
   onToggleAlert, variant = 'default', style, contentStyle, children, testID,
   headerTone = 'paper', sessionPlan, planSummary = '4 × 30 min', planNote = 'Pausas de 5 min entre os blocos.',
 }: SketchFocusCardProps) {
@@ -68,13 +71,13 @@ export function SketchFocusCard({
           <Image source={require('@/assets/sketch-card/marker.svg')} style={styles.marker} accessible={false} />
           <Text style={styles.title}>{title}</Text>
         </View>
-        {!sessionPlan && <Image source={require('@/assets/sketch-card/status.svg')} style={styles.headerDots} accessible={false} />}
+        {!sessionPlan && showHeaderStatus && <Image source={require('@/assets/sketch-card/status.svg')} style={styles.headerDots} accessible={false} />}
       </View>
       <DashedRule />
       <View style={styles.timerBlock}>
-        <View style={styles.highlight} />
-        <Text style={styles.timer}>{timer}</Text>
-        <Text style={styles.sessionLabel}>{sessionLabel}</Text>
+        <View style={styles.highlight}>
+          <Text style={styles.timer}>{timer}</Text>
+        </View>
       </View>
       <View onLayout={({ nativeEvent: { layout } }) => setActionsWidth(layout.width)}
         style={[styles.actions, actionsWidth < 270 && styles.narrowActions, actionsWidth < 236 && styles.wrappedActions]}>
@@ -101,10 +104,9 @@ export function SketchFocusCard({
       {showProgress && (
         <View style={styles.footer}>
           <View style={styles.progress} accessible accessibilityLabel={`${completed} de ${sessions} sessões`}>
-            {sessions === 4 && completed === 1 ? (
-              <Image source={require('@/assets/sketch-card/sessions.svg')} style={styles.sessionsAsset} accessible={false} />
-            ) : Array.from({ length: sessions }, (_, index) => (
-              <View key={index} style={[styles.progressDot, index < completed && styles.progressDotDone]} />
+            {Array.from({ length: sessions }, (_, index) => (
+              <View key={index} style={[styles.progressDot, index < completed - 1 && styles.progressDotDone,
+                index === completed - 1 && styles.progressDotActive]} />
             ))}
           </View>
           <Text style={styles.progressText}>{completed} de {sessions} sessões</Text>
@@ -160,13 +162,11 @@ const styles = StyleSheet.create({
   rule: { height: 0, overflow: 'visible' },
   ruleClip: { position: 'absolute', top: -1, left: 0, right: 0, height: 1, overflow: 'hidden' },
   ruleAsset: { position: 'absolute', top: 0, width: 306, height: 1 },
-  timerBlock: { minHeight: 95, alignItems: 'center', justifyContent: 'center', gap: 4 },
-  highlight: { position: 'absolute', top: 10, left: 12, right: 12, height: 52,
-    borderRadius: 6, backgroundColor: SketchCardTokens.highlight },
+  timerBlock: { minHeight: 95, paddingTop: 10 },
+  highlight: { alignSelf: 'stretch', marginHorizontal: 12, height: 52,
+    backgroundColor: SketchCardTokens.highlight, alignItems: 'center', justifyContent: 'center' },
   timer: { alignSelf: 'stretch', color: SketchCardTokens.ink, fontFamily: DesignSystem.fonts.sketchBold,
     fontSize: 64, lineHeight: 68, textAlign: 'center', includeFontPadding: false },
-  sessionLabel: { color: SketchCardTokens.muted, fontFamily: DesignSystem.fonts.hand,
-    fontSize: 13, lineHeight: 18, textAlign: 'center', includeFontPadding: false },
   actions: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16 },
   narrowActions: { gap: 8 },
   wrappedActions: { flexWrap: 'wrap' },
@@ -182,9 +182,9 @@ const styles = StyleSheet.create({
   extra: { gap: 8 },
   footer: { minHeight: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   progress: { flexShrink: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 13 },
-  sessionsAsset: { width: 72, height: 12 },
   progressDot: { width: 8, height: 8, borderRadius: 4, borderWidth: 1.5, borderColor: SketchCardTokens.ink },
   progressDotDone: { backgroundColor: SketchCardTokens.ink },
+  progressDotActive: { backgroundColor: '#2339D6', borderColor: '#2339D6' },
   progressText: { width: 94, color: SketchCardTokens.muted, fontFamily: DesignSystem.fonts.hand,
     fontSize: 13, lineHeight: 18, includeFontPadding: false },
 });

@@ -81,6 +81,12 @@ O JSON abaixo é válido e pode ser extraído para `src/design-system/tokens.jso
     "gap": 8,
     "simpleRadius": 8
   },
+  "iconButton": {
+    "strokeWidth": 2, "shadowOffsetX": 1, "shadowOffsetY": 2,
+    "pressTranslateY": 1, "disabledOpacity": 0.4,
+    "regular": { "diameter": 44, "touchSize": 48, "iconSize": 24 },
+    "large": { "diameter": 58, "touchSize": 62, "iconSize": 28 }
+  },
   "divider": { "width": 1, "dash": 4, "gap": 4 },
   "motion": { "pressMs": 100, "expandMs": 180, "pressTranslateY": 1 },
   "typography": {
@@ -181,7 +187,7 @@ O exemplo visual pode usar 4 sessões, duas subtarefas, Alta e alerta ativo. Ess
 
 ### Controles
 
-Ação principal: preenchimento `ink`, texto `onDark`. Ação secundária: papel e contorno. Não use azul como preenchimento padrão de todas as ações. Prioridade alta usa `priorityHigh`; marca-texto do timer usa `highlight`.
+Ação principal: preenchimento `ink`, texto `onDark`. Ação secundária: papel e contorno. Não use azul como preenchimento padrão de todas as ações. A opção de prioridade selecionada usa `highlight`, com rótulo e estrela em `ink`; as demais usam `paper`, com texto e contorno em `ink`. O marca-texto do timer usa `highlight`.
 
 Controles circulares têm 44 dp visuais dentro de área interativa mínima de 48 × 48 dp. Não sobreponha áreas de toque vizinhas. Campo inválido recebe indicação textual e semântica, além da cor. Os estados de foco e pressionado devem ser visíveis sem redesenhar o contorno aleatoriamente.
 
@@ -280,3 +286,53 @@ Checklist para agentes:
 - Conferir contraste, fonte ampliada e renderização nos dispositivos-alvo.
 
 Documento consolidado a partir dos anexos e das decisões desta conversa. Nenhuma integração ao repositório, instalação de dependência ou alteração no Figma foi executada para produzir este arquivo.
+
+## 13. Primeira etapa implementada — 2026-11-03
+
+`src/components/ui/PaperSurface.tsx` contém a decoração antes embutida no `SketchCard`. O card continua medindo e organizando os filhos; a API, os perfis geométricos, os SVGs de referência e o recorte opcional do cabeçalho foram mantidos. A decoração não recebe interação nem foco de acessibilidade. A silhueta usa preto sólido em todos os perfis; os offsets dos cards permanecem +3/+4.
+
+`src/components/ui/SketchIconButton.tsx` fornece fechar, perfil, mais, menos e menu, com vetores de traço uniforme. `SketchIconButtonTokens`, em `src/constants/sketch-card.ts`, implementa os valores `iconButton` acima. A reserva de 2 dp em cada lado centraliza o círculo no alvo e contém a sombra. Pressionar desloca somente face e ícone em 1 dp; desabilitar atenua e impede a ação. O rótulo acessível é obrigatório.
+
+O catálogo `/sketch-card-demo` demonstra cards curto, com título de duas linhas e alto expansível, os cinco ícones regulares, Mais grande e um botão desabilitado. Os exemplos anteriores do catálogo foram preservados. Os perfis compact/expanded locais continuam sendo perfis legados; esta etapa não redefine suas curvas nem os apresenta como novos exports aprovados do Figma.
+
+Home, criação de tarefas e lógica do timer não foram migradas. TaskItem, FocusTaskCard e TaskSetup ficam para a próxima etapa. A validação executada e suas limitações estão em `docs/design-system-stage-one.md`.
+
+## 14. Experimento de motion no catálogo — 2026-11-04
+
+`/sketch-card-demo` compara Papel contínuo (240/190 ms) e Revelação curta (altura imediata, fade de 120 ms) em um mesmo painel experimental com formulários independentes. O perfil curto aprovado é adaptado por cantos fixos para ambos os tratamentos; o estado alto dessa extensão fica proposto apenas no catálogo. Contorno e silhueta +3/+4 compartilham a geometria derivada da altura. Movimento reduzido aplica os estados finais. Os tokens globais e o painel de produção não foram alterados. Evidências, limitações de plataforma e recomendação estão em `docs/catalog-task-options-motion.md`.
+
+## 15. Microinterações locais do catálogo — 2026-11-04
+
+A régua do nó `143:1636`, o contador de sessões e a conclusão/reabertura do TaskItem receberam interações em `/sketch-card-demo`. A régua usa 5–120 minutos, passo de 5 e encaixe de 120 ms; o retorno opcional dos controles circulares usa 90 ms e não altera seus estados ou tokens. O risco do título e o check usam progresso reversível de 180 ms, com medição das linhas e extensão da geometria aprovada do TaskItem, sem deformar cantos. As sessões reais continuam independentes da conclusão. A preferência de movimento reduzido aplica os estados finais. A validação web em 320/390, gravação, diferença registrada em relação ao protótipo inacessível e pendências Android/iOS estão em `docs/catalog-microinteractions.md`. Telas de produção permanecem fora desse experimento.
+
+## 16. Cores do seletor de prioridade — 2026-11-04
+
+`PriorityOption` centraliza somente as cores dos seletores da criação (`NewTaskScreen` dentro de `AdvancedOptionsCard`) e do catálogo (`TaskOptionsFields`): selecionada com `highlight`, demais com `paper`, rótulos/estrela/contornos com `ink`. Formato, bordas, tipografia, espaçamentos e eventos existentes foram preservados. Comparado às três variantes do conjunto Figma `99:1411`, incluindo Alta `99:1409`. Validado no Expo Web/Chromium/Linux em 320 e 390: Baixa → Média → Alta, retorno da opção anterior ao papel, cores da estrela e mesmas medidas/tipografia antes/depois. Evidências em `docs/screenshots/priority-colors/`. Lint, TypeScript e exportação web passaram; Android/iOS não executados.
+
+2026-11-09 — Botões de prioridade alinhados ao conjunto Figma 99:1411 (referência completa 109:1612): rótulo Caveat Bold 20/24, raio 3 e estrela sólida como texto "★ Alta" na opção Alta em ambas as composições (criação e catálogo).
+
+2026-11-09 — Seletor de duração do bloco de foco alinhado ao component set 229:2245: DurationOption compartilhado, face 36 com raio 3 e borda 2 em ink, rótulo Caveat Bold 20/24, seleção com preenchimento ink e rótulo claro rgb(255,242,191); aplicado no catálogo (CatalogDurationRuler).
+
+2026-11-09 — Campo de data do prazo alinhado ao component set 238:2240: SketchDateField compartilhado (face 36, raio 3, borda 2 em ink, valor Patrick Hand 18/26, sentinela em muted e ícone de calendário em traço ink); aplicado no fluxo de prazo do catálogo (web); nativo mantém DateTimePicker direto.
+
+2026-11-10 — Botão de ação do prazo alinhado ao component set 240:2228: PrazoAction compartilhada (borda 2 em ink, raio 3, papel, rótulo Caveat Bold 20/24); aplicada no fluxo de prazo do catálogo. O botão tracejado "Adicionar" permanece intocado.
+
+2026-11-10 — Ajustes no SketchFocusCard do catálogo: bloco "PLANO DE SESSÕES" e rótulo "SESSÃO DE FOCO" removidos da instância bege da demo (a contagem segue no rodapé) e o indicador de sessões passa a usar círculo #2339D6 para a sessão em andamento, preto para concluídas e vazio para pendentes, substituindo o asset sessions.svg.
+
+2026-11-10 — Faixa de destaque do SketchFocusCard passa a conter o timer (flex, altura 52, top 10 preservado), corrigindo o contador que ficava fora do fundo após a remoção do rótulo de sessão.
+
+2026-11-10 — A faixa de destaque do SketchFocusCard adota cantos retos (borderRadius removido), igual à faixa do timer do catálogo (CatalogDurationRuler); alinhamento direto do responsável.
+
+2026-11-10 — Componente do card de foco no Figma (2:52) sincronizado com a correção aprovada em código: tinta do timer centrada na faixa (Tempo absoluto, y −1,1; folgas 8,1/8,2). Tela "Todo / Lista de tarefas" criada a partir da Home com os overrides do estado atual (sem "SESSÃO DE FOCO", faixa reta, sessão atual #2339D6).
+
+2026-11-10 — Tela "Nova tarefa / Tela · família atual" criada no Figma a partir da versão existente (171:2956): fila de duração substituída pelo set 229:2245 (25 min selecionado) e botão de prazo pelo set 240:2228; TaskSetup/instâncias destacados na cópia para permitir a troca sem alterar referências históricas.
+
+2026-11-10 — Tela "Nova tarefa / Tela · família atual": envoltório de papel removido (grupo Background com silhueta+contorno e traço/fundo do frame Layout), deixando o conteúdo flutuando no papel pontilhado como na Home; o card "Mais opções" mantém o próprio contorno.
+
+2026-11-10 — TaskItem (163:1639) extraído como componente compartilhado (src/features/tasks/TaskItem.tsx, adaptador de motion e hook de título incluídos); a demonstração usa o wrapper CatalogTaskItem com a mesma identificação/testIDs.
+
+2026-11-10 — Tela /todo migrada para a família sketch: TaskItem compartilhado (estados Pending/Completed controlados pelo contexto), SketchFocusCard para a tarefa ativa, SketchIconButton no header (menu/perfil) e no FAB (grande); links funcionais movidos para o children do card; exclusão de tarefas não-selecionadas passa pelo fluxo de seleção.
+
+2026-11-10 — Tela "Nova tarefa / TaskSetup" criada no Figma (254:3556): baseada no chrome da Home (papel pontilhado, áreas seguras, cabeçalho com Fechar + título Caveat), cards de papel (Nome da tarefa, Selecionar lista, Duração do Bloco de Foco 25:00 com faixa de cantos retos) e card "Mais opções" como instância do componente TaskSetup Expanded (99:1417); rodapé "Adicionar tarefa ✓" + "Rascunho salvo". Versões antigas da tela de criação (25:154, 25:204, 171:2956) ficam inalteradas.
+
+2026-11-10 — Ajuste da tela "Nova tarefa / TaskSetup" para organização em papel contínuo (referência: maquette aprovada): um único papel (silhueta+papel da maquette esticados a 350×1247) sob todas as seções, com divisores pontilhados 4/5 (#D8D2C7) do cabeçalho e entre Nome/Lista/Duração/Mais opções; TaskSetup Expanded (99:1417) sobre o papel; rodapé "Adicionar tarefa ✓" + "Rascunho salvo" fora do papel, sobre o fundo pontilhado; sublinhado azul (#1D35D8) da maquette reposicionado sob o título (posicionamento absoluto no cabeçalho auto-layout).

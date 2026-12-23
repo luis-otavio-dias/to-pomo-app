@@ -1,6 +1,8 @@
 import { SketchCardTokens, type SketchCardVariant } from '@/constants/sketch-card';
 
 import { createFocusCardPath } from './focus-card-geometry';
+import { createTaskItemPath } from './task-item-geometry';
+import { createTaskSetupPath } from './task-setup-geometry';
 
 type Point = { x: number; y: number };
 
@@ -77,6 +79,9 @@ export function createSketchPath(width: number, height: number, variant: SketchC
   }
 
   if (variant === 'default') return createFocusCardPath(width, height);
+  if (variant === 'task-item') return createTaskItemPath(width, height);
+  if (variant === 'setup-expanded') return createTaskSetupPath(width, height, 'expanded');
+  if (variant === 'setup-collapsed') return createTaskSetupPath(width, height, 'collapsed');
 
   const inset = SketchCardTokens.pathInset;
   const left = inset;
