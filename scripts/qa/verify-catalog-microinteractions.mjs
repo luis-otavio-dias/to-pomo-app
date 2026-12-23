@@ -1,0 +1,64 @@
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+import fs from 'node:fs/promises';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+const out=new URL('../../docs/screenshots/catalog-microinteractions/', import.meta.url).pathname;await fs.mkdir(out,{recursive:true});
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium-browser',headless:true,args:['--no-sandbox']});const errors=[],report=[];
+async function page(width){const p=await browser.newPage({viewport:{width,height:1000},reducedMotion:'no-preference'});p.on('pageerror',e=>errors.push(e.message));await p.goto(process.env.CATALOG_URL || 'http://localhost:8771/sketch-card-demo/');await p.evaluate(()=>document.fonts.ready);await p.waitForTimeout(650);return p;}
+async function click(p,id){await p.getByTestId(id).evaluate(e=>e.click());}
+async function drag(p,dx){const r=p.getByTestId('duration-ruler');await r.scrollIntoViewIfNeeded();const b=await r.boundingBox(),x=dx>0?b.x+15:b.x+b.width-15,y=b.y+24;await p.mouse.move(x,y);await p.mouse.down();await p.mouse.move(x+dx,y+2,{steps:18});await p.mouse.up();await p.waitForTimeout(150);}
+async function strokes(p,id){return p.getByTestId(`${id}-strikes`).evaluate(s=>[...s.querySelectorAll('line')].map(l=>({x1:+l.getAttribute('x1'),x2:+l.getAttribute('x2'),y:+l.getAttribute('y1'),opacity:+l.getAttribute('opacity')})));}
+for(const width of [320,390]){
+ const p=await page(width),r=p.getByTestId('duration-ruler');
+ for(let i=0;i<5;i++)await drag(p,240);assert.equal(await r.getAttribute('aria-valuenow'),'120');
+ for(let i=0;i<5;i++)await drag(p,-240);assert.equal(await r.getAttribute('aria-valuenow'),'5');
+ await r.focus();await p.keyboard.press('ArrowRight');assert.equal(await r.getAttribute('aria-valuenow'),'10');await p.keyboard.press('ArrowLeft');assert.equal(await r.getAttribute('aria-valuenow'),'5');
+ await p.getByRole('button',{name:'25 minutos',exact:true}).click();await drag(p,45);const snapped=+(await r.getAttribute('aria-valuenow'));assert.equal(snapped%5,0);assert.ok(snapped>25);const rulerTransform=await r.evaluate(e=>getComputedStyle(e.firstElementChild.firstElementChild).transform);const tx=+rulerTransform.match(/matrix\([^,]+,[^,]+,[^,]+,[^,]+,\s*([^,]+)/)[1];assert.ok(Math.abs(tx-((await r.boundingBox()).width/2-28-(snapped-5)/5*28))<.1);
+ await p.screenshot({path:`${out}/regua-${width}.png`});
+ await click(p,'motion-a-toggle');await p.waitForTimeout(350);const fields=p.getByTestId('motion-a-fields');
+ const pressButton=fields.getByRole('button',{name:'Aumentar sessões estimadas'});await pressButton.scrollIntoViewIfNeeded();
+ const faceMetrics=()=>pressButton.evaluate(e=>{const a=e.firstElementChild,shadow=a.children[0],face=a.children[1];return {shadowY:shadow.getBoundingClientRect().y,faceY:face.getBoundingClientRect().y,iconY:face.querySelector('svg').getBoundingClientRect().y}});
+ const resting=await faceMetrics(),buttonBox=await pressButton.boundingBox();await p.mouse.move(buttonBox.x+24,buttonBox.y+24);await p.mouse.down();await p.waitForTimeout(40);const pressed=await faceMetrics();assert.equal(pressed.faceY-resting.faceY,1);assert.equal(pressed.iconY-resting.iconY,1);assert.equal(pressed.shadowY,resting.shadowY);await p.mouse.up();await p.waitForTimeout(130);assert.deepEqual(await faceMetrics(),resting);
+ await fields.getByRole('button',{name:'Diminuir sessões estimadas'}).click();
+ await fields.getByRole('button',{name:'Aumentar sessões estimadas'}).evaluate(async e=>{for(let i=0;i<12;i++){e.click();await new Promise(r=>setTimeout(r,12));}});
+ assert.equal(await fields.getByLabel('16 sessões estimadas',{exact:true}).count(),1);
+ const plus=fields.getByRole('button',{name:'Aumentar sessões estimadas'}),minus=fields.getByRole('button',{name:'Diminuir sessões estimadas'});
+ await plus.evaluate(async e=>{const minus=[...e.parentElement.parentElement.querySelectorAll('button')].find(b=>b.getAttribute('aria-label')?.startsWith('Diminuir'));for(let i=0;i<10;i++){minus.click();e.click();await new Promise(r=>setTimeout(r,10));}});assert.equal(await fields.getByLabel('16 sessões estimadas',{exact:true}).count(),1);
+ await minus.evaluate(async e=>{for(let i=0;i<22;i++){e.click();await new Promise(r=>setTimeout(r,8));}});assert.equal(await minus.getAttribute('aria-disabled'),'true');assert.equal(await fields.getByLabel('1 sessões estimadas',{exact:true}).count(),1);
+ await plus.click();await fields.getByLabel('Anotações livres',{exact:true}).fill('Anotação independente do catálogo. Mantida ao recolher e reabrir.');
+ await fields.screenshot({path:`${out}/sessoes-${width}.png`});await click(p,'motion-a-toggle');await p.waitForTimeout(260);await click(p,'motion-a-toggle');await p.waitForTimeout(350);assert.match(await fields.getByLabel('Anotações livres',{exact:true}).inputValue(),/independente/);assert.equal(await fields.getByLabel('2 sessões estimadas',{exact:true}).count(),1);await click(p,'motion-a-toggle');await p.waitForTimeout(260);
+ const taskReport=[];
+ for(const id of ['paper-surface-short','paper-surface-two-lines']){
+  await p.getByTestId(id).scrollIntoViewIfNeeded();const before=await p.getByTestId(`${id}-title`).boundingBox();
+  await p.evaluate(id=>{window.taskFrames=[];window.taskCapture=true;const step=()=>{if(!window.taskCapture)return;const root=document.querySelector(`[data-testid="${id}"]`),svg=root.querySelector('svg'),paper=root.lastElementChild,paths=[...svg.querySelectorAll('path')],lines=[...root.querySelectorAll('[data-testid$="-strikes"] line')];window.taskFrames.push({t:performance.now(),h:paper.getBoundingClientRect().height,svgH:+svg.getAttribute('height'),shadow:paths.find(n=>n.getAttribute('transform')==='translate(3 4)')?.getAttribute('d'),outline:paths.find(n=>n.getAttribute('stroke-linejoin')==='round')?.getAttribute('d'),lines:lines.map(l=>({x1:+l.getAttribute('x1'),x2:+l.getAttribute('x2'),opacity:+l.getAttribute('opacity')}))});requestAnimationFrame(step)};requestAnimationFrame(step)},id);
+  await click(p,`${id}-checkbox`);assert.equal(await p.getByTestId(`${id}-checkbox`).getAttribute('aria-checked'),'true');await p.waitForTimeout(300);
+  assert.equal(await p.getByTestId(id).evaluate(root=>{const svg=root.querySelector('svg');return svg.querySelector('[stroke-linejoin]').getAttribute('clip-path')===`url(#${svg.querySelector('clipPath').id})`}),true);
+  const final=await strokes(p,id);assert.equal(final.length,id.endsWith('short')?1:2);assert.ok(final.every(l=>l.x2>l.x1+10&&l.opacity===1));
+  const after=await p.getByTestId(`${id}-title`).boundingBox();assert.equal(after.x,before.x);assert.equal(after.y,before.y);
+  assert.equal(await p.getByTestId(`${id}-summary`).innerText(),'Concluída · 1/3 sessões');assert.equal(await p.getByTestId(id).getByRole('button',{name:/Iniciar foco/}).count(),0);
+  const frames=await p.evaluate(()=>{window.taskCapture=false;return window.taskFrames});
+  assert.ok(frames.every(f=>f.shadow===f.outline&&Math.abs(f.svgH-f.h-9)<.2));
+  for(let i=0;i<final.length;i++)assert.ok(frames.some(f=>f.lines[i]?.x2>final[i].x1+1&&f.lines[i]?.x2<final[i].x2-1),'visible partial strike');
+  if(final.length===2){assert.ok(frames.some(f=>f.lines[0].opacity===1&&f.lines[0].x2>1&&f.lines[1].opacity===0));assert.ok(frames.some(f=>Math.abs(f.lines[0].x2-final[0].x2)<.2&&f.lines[1].x2>1));}
+  const glyphs=await p.getByTestId(`${id}-title`).evaluate(node=>{const o=node.getBoundingClientRect(),text=node.firstChild,out=[];for(let i=0;i<text.length;i++){if(/\s/.test(text.textContent[i]))continue;const r=document.createRange();r.setStart(text,i);r.setEnd(text,i+1);const b=r.getBoundingClientRect(),y=b.y-o.y;let line=out.find(l=>Math.abs(l.y-y)<2);if(line)line.end=b.right-o.x;else out.push({y,start:b.x-o.x,end:b.right-o.x});}return out;});assert.equal(glyphs.length,final.length);glyphs.forEach((g,i)=>{assert.ok(Math.abs(g.start-final[i].x1)<.2);assert.ok(Math.abs(g.end-final[i].x2)<.2)});
+  await p.getByTestId(id).screenshot({path:`${out}/${id}-completed-${width}.png`});
+  await click(p,`${id}-checkbox`);await p.waitForTimeout(45);await click(p,`${id}-checkbox`);await p.waitForTimeout(35);await click(p,`${id}-checkbox`);await p.waitForTimeout(300);assert.equal(await p.getByTestId(`${id}-checkbox`).getAttribute('aria-checked'),'false');assert.ok((await strokes(p,id)).every(l=>l.opacity===0));
+  await p.getByTestId(id).getByRole('button',{name:/Iniciar foco/}).click();assert.equal(await p.getByTestId(`${id}-checkbox`).getAttribute('aria-checked'),'false');
+  taskReport.push({id,final,glyphs,frames});
+ }
+ assert.equal(await p.getByTestId('duration-value').innerText(),`${snapped}:00`);
+ await p.emulateMedia({reducedMotion:'reduce'});await p.waitForTimeout(100);await click(p,'paper-surface-two-lines-checkbox');await p.waitForTimeout(30);const direct=await strokes(p,'paper-surface-two-lines');await p.waitForTimeout(100);assert.deepEqual(await strokes(p,'paper-surface-two-lines'),direct);await click(p,'paper-surface-two-lines-checkbox');await p.waitForTimeout(30);assert.ok((await strokes(p,'paper-surface-two-lines')).every(l=>l.opacity===0));
+ await p.getByTestId('duration-ruler').scrollIntoViewIfNeeded();await drag(p,70);assert.equal(+(await r.getAttribute('aria-valuenow'))%5,0);
+ // A predominantly vertical touch starting inside the ruler must scroll the catalogue.
+ const rb=await r.boundingBox(),cdp=await p.context().newCDPSession(p);const scroll=p.getByTestId('sketch-card-demo-scroll');const initial=await scroll.evaluate(n=>n.scrollTop);
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:rb.x+100,y:rb.y+35}]});for(let i=1;i<=8;i++){await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:rb.x+100+i,y:rb.y+35-i*15}]});await p.waitForTimeout(20);}await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await p.waitForTimeout(250);const end=await scroll.evaluate(n=>n.scrollTop);assert.ok(end>initial,'vertical ruler gesture scrolls catalogue');
+ report.push({width,snapped,verticalScroll:end-initial,reducedMotion:true,tasks:taskReport});await p.close();
+}
+assert.deepEqual(errors,[]);await fs.writeFile(`${out}/validation.json`,JSON.stringify({platform:'Expo Web / Chromium / Linux',report,errors},null,2));console.log('VALIDATED',report.map(r=>({width:r.width,scroll:r.verticalScroll,tasks:r.tasks.map(t=>({id:t.id,frames:t.frames.length,lines:t.final.length}))})));
+// Actual timestamped Chromium frames, including scrolling between the three examples.
+const p=await page(390),framesDir=await fs.mkdtemp('/tmp/catalog-micro-video-'),cdp=await p.context().newCDPSession(p),captures=[];let chain=Promise.resolve();
+cdp.on('Page.screencastFrame',e=>{const i=captures.length;captures.push({t:e.metadata.timestamp,file:`${framesDir}/${String(i).padStart(5,'0')}.jpg`});chain=chain.then(()=>fs.writeFile(captures[i].file,Buffer.from(e.data,'base64')));void cdp.send('Page.screencastFrameAck',{sessionId:e.sessionId});});await cdp.send('Page.startScreencast',{format:'jpeg',quality:90,maxWidth:390,maxHeight:1000,everyNthFrame:1});
+await p.waitForTimeout(500);await drag(p,140);await p.waitForTimeout(400);await drag(p,-190);await p.waitForTimeout(500);
+await click(p,'motion-a-toggle');await p.waitForTimeout(400);const fields=p.getByTestId('motion-a-fields'),plus=fields.getByRole('button',{name:'Aumentar sessões estimadas'}),minus=fields.getByRole('button',{name:'Diminuir sessões estimadas'});await plus.scrollIntoViewIfNeeded();for(let i=0;i<3;i++){await plus.click({delay:70});await minus.click({delay:70});}await p.waitForTimeout(400);await click(p,'motion-a-toggle');await p.waitForTimeout(300);
+await p.getByTestId('catalog-home-examples').scrollIntoViewIfNeeded();await p.waitForTimeout(500);for(const id of ['paper-surface-short','paper-surface-two-lines']){await click(p,`${id}-checkbox`);await p.waitForTimeout(750);await click(p,`${id}-checkbox`);await p.waitForTimeout(650);}await click(p,'paper-surface-two-lines-checkbox');await p.waitForTimeout(65);await click(p,'paper-surface-two-lines-checkbox');await p.waitForTimeout(55);await click(p,'paper-surface-two-lines-checkbox');await p.waitForTimeout(800);await p.screenshot({path:`${out}/resultado-390.png`});
+await cdp.send('Page.stopScreencast');await chain;await fs.writeFile(`${framesDir}/concat.txt`,captures.map((f,i)=>`file '${f.file}'\nduration ${Math.max(.01,(captures[i+1]?.t??f.t+.1)-f.t)}`).join('\n')+`\nfile '${captures.at(-1).file}'\n`);execFileSync('ffmpeg',['-y','-loglevel','error','-f','concat','-safe','0','-i',`${framesDir}/concat.txt`,'-vf','fps=30,format=yuv420p','-c:v','libx264','-threads','2','-crf','18','-movflags','+faststart',`${out}/tres-microinteracoes.mp4`]);console.log('VIDEO',captures.length);await browser.close();
